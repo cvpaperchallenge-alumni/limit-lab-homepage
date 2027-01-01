@@ -153,14 +153,12 @@ terraform apply
 
 ## Undeployments
 
-### Undeploy `prod` resources
+### 本番環境を廃止するとき
 
-```bash
-cd terraform/prod
-
-terraform init
-terraform destroy
-```
+サイトと CDN の S3 バケットは Terraform の削除保護を有効にしています。
+一括削除は失敗します。廃止する場合は、過去の版を含む資料と状態ファイルを保全し、
+対象と復旧手順を確認したうえで、削除保護の変更を別の PR で審査してください。
+[CloudFront と S3 の保護と確認手順](../docs/cloudfront-security.md)も参照してください。
 
 ### Delete Terraform Backend
 

@@ -11,7 +11,27 @@ terraform {
 
 resource "aws_s3_bucket" "cloudfront_origin" {
   bucket        = var.bucket_name
-  force_destroy = true
+  force_destroy = false
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "cloudfront_origin" {
+  bucket                  = aws_s3_bucket.cloudfront_origin.id
+  block_public_acls       = true
+  ignore_public_acls      = true
+  block_public_policy     = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_versioning" "cloudfront_origin" {
+  bucket = aws_s3_bucket.cloudfront_origin.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
 }
 
 resource "aws_s3_bucket_cors_configuration" "cloudfront_origin" {
@@ -34,7 +54,8 @@ resource "aws_cloudfront_origin_access_control" "cloudfront_origin" {
 }
 
 resource "aws_s3_bucket_policy" "cloudfront_origin" {
-  bucket = aws_s3_bucket.cloudfront_origin.id
+  bucket     = aws_s3_bucket.cloudfront_origin.id
+  depends_on = [aws_s3_bucket_public_access_block.cloudfront_origin]
   policy = templatefile("${path.module}/bucket_policy.json.tpl", {
     bucket_name    = aws_s3_bucket.cloudfront_origin.id
     cloudfront_arn = aws_cloudfront_distribution.s3_distribution.arn
@@ -67,19 +88,20 @@ resource "aws_cloudfront_distribution" "s3_distribution" {
     acm_certificate_arn = var.own_domain_names.acm_certificate_arn == null ? null : var.own_domain_names.acm_certificate_arn
 
     ssl_support_method       = "sni-only"
-    minimum_protocol_version = "TLSv1"
+    minimum_protocol_version = var.own_domain_names.acm_certificate_arn == null ? "TLSv1" : "TLSv1.2_2021"
   }
 
   default_cache_behavior {
-    allowed_methods        = ["GET", "HEAD"]
-    cached_methods         = ["GET", "HEAD"]
-    compress               = "true"
-    default_ttl            = "60"
-    max_ttl                = "60"
-    min_ttl                = "60"
-    smooth_streaming       = "false"
-    target_origin_id       = aws_s3_bucket.cloudfront_origin.id
-    viewer_protocol_policy = "redirect-to-https"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security.id
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = "true"
+    default_ttl                = "60"
+    max_ttl                    = "60"
+    min_ttl                    = "60"
+    smooth_streaming           = "false"
+    target_origin_id           = aws_s3_bucket.cloudfront_origin.id
+    viewer_protocol_policy     = "redirect-to-https"
 
     forwarded_values {
       query_string = false

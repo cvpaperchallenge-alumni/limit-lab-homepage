@@ -26,3 +26,11 @@ output "cloudfront_distribution_id" {
   description = "The identifier of the CloudFront distribution."
   value       = aws_cloudfront_distribution.s3_distribution.id
 }
+
+output "cloudfront_response_headers_policy_id" {
+  value = aws_cloudfront_response_headers_policy.security.id
+}
+
+output "cloudfront_origin_access_control_id" {
+  value = aws_cloudfront_origin_access_control.cloudfront_origin.id
+}
