@@ -19,3 +19,15 @@ variable "own_domain_names" {
     aliases             = null
   }
 }
+
+variable "allow_embedding" {
+  type        = bool
+  description = "Allow public CDN documents to be displayed in frames."
+  default     = false
+}
+
+variable "serve_directory_indexes" {
+  type        = bool
+  description = "Map website page paths to their exported HTML files."
+  default     = false
+}

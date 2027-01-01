@@ -1,0 +1,52 @@
+name: check-aws-identity
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: github-actions-role
+            dev: site-dev
+            prod: site-prod
+            dev_secret: DEV_DEPLOY_ROLE_ARN
+            prod_secret: PROD_DEPLOY_ROLE_ARN
+          - role: terraform-deploy-role
+            dev: terraform-dev
+            prod: terraform-prod
+            dev_secret: DEV_TERRAFORM_ROLE_ARN
+            prod_secret: PROD_TERRAFORM_ROLE_ARN
+    environment: ${{ github.ref == 'refs/heads/develop' && matrix.dev || matrix.prod }}
+    steps:
+      - name: Authenticate with a restricted OIDC session
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          aws-region: ap-northeast-1
+          role-to-assume: ${{ secrets[github.ref == 'refs/heads/develop' && matrix.dev_secret || matrix.prod_secret] }}
+          role-session-name: identity-check-${{ github.run_id }}
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+          inline-session-policy: >-
+            {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"sts:GetCallerIdentity","Resource":"*"}]}
+
+      - name: Verify the account and role without printing the identity
+        shell: bash
+        env:
+          EXPECTED_ARN: ${{ secrets[github.ref == 'refs/heads/develop' && matrix.dev_secret || matrix.prod_secret] }}
+          ROLE_NAME: ${{ matrix.role }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_ARN" =~ ^arn:aws:iam::([0-9]{12}):role/${ROLE_NAME}$ ]] || exit 1
+          account=${BASH_REMATCH[1]}
+          actual=$(aws sts get-caller-identity --query Arn --output text)
+          [[ "$actual" == "arn:aws:sts::${account}:assumed-role/${ROLE_NAME}/"?* ]] || exit 1
+          echo "AWS identity verified"

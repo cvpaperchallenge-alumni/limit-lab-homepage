@@ -16,7 +16,7 @@ services:
     volumes:
       - ../../:/home/${USER_NAME_ENV}/${PROJECT_NAME_ENV}-frontend
     ports:
-      - 3000:3000
+      - "127.0.0.1:3000:3000"
 
   terraform:
     build:
