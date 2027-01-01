@@ -113,18 +113,15 @@ Next, to ensure that the GitHub Actions workflow functions properly, you need to
 | DEV_S3_BUCKET_NAME | site_s3_bucket_name | A name of target S3 bucket of site content deployment for `dev`. |
 | DEV_TERRAFORM_ROLE_ARN | terraform_deploy_role_arn | ARN of assumed role to deploy infra by Terraform for `dev`. |
 
-### Using GitHub Actions
+### GitHub Actions で変更を確認する
 
-A reusable workflow lives in `.github/workflows/terraform-run.yaml`.  
-Run the environment specific workflow to apply changes:
+GitHub の Actions で開発用の `terraform-dev` または本番用の `terraform-prod` を選び、Run workflow を開く。初期設定の `plan_only` にチェックを入れたまま実行すると、変更内容の確認だけで終了する。各環境の承認設定も確認する。
 
-```text
-GitHub UI → Actions → terraform-prod → Run workflow
-```
+変更の適用には別途許可が必要。許可を得た場合に限り、確認したコミットから変更がないことを確かめて `plan_only` のチェックを外す。この場合は新しい計画を作成し、同じ処理の中ですぐに適用する。前回の計画は再利用しないため、間に AWS の状態が変わると差が生じる。
 
-You can run the job in `plan_only` mode first, then re-run with apply enabled.  
-The workflow assumes the IAM role stored in the `PROD_TERRAFORM_ROLE_ARN` secret.  
-For environment approvals, configure GitHub environments named `terraform-prod` and `terraform-dev` (separate from any site deployment environments).
+計画ファイルは実行環境の一時領域に置き、処理終了時に削除する。成果物として公開しない。実行ログは公開されるため、機密性のある変数や出力は Terraform で `sensitive` に指定し、秘密の値をログに書かない。
+
+リポジトリのルートで `uv run --with pyyaml python tests/test_private_plan.py` を実行すると、模擬コマンドで既定の動作、適用の条件、失敗時の削除を検証できる。AWS の認証情報は不要。
 
 > [!IMPORTANT]
 > To keep the `dev.limitlab.xyz` delegation intact during automated runs, define the repository (or environment) secret `PROD_DEV_SUBDOMAIN_NS` with the JSON array of name servers emitted by the dev workspace, for example `["ns-123.awsdns-00.net","ns-456.awsdns-10.org",...]`. The workflow automatically injects this value when performing `terraform plan`/`apply` in prod; if the secret is omitted, the delegation NS record is skipped.
