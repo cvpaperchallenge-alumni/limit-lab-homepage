@@ -40,3 +40,17 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 
 コンテナの再ビルド前に[セキュリティ確認手順](environments/SECURITY.md)を確認してください。
+
+## フッターの著作権年を確認する
+
+静的 HTML にはビルド時の年を記録します。ブラウザーは最初に同じ年を表示し、React の初期化後に閲覧者の端末の年に合わせます。JavaScript が無効な場合はビルド時の年を表示します。
+
+Google Chrome がある環境で、次のコマンドを実行します。
+
+```bash
+npm ci
+npm run build
+node --test tests/footer-year.test.mjs
+```
+
+テストでは、同じビルドを使ってトップと下層 3 ページを開きます。ブラウザーの時計をビルド年と翌年に設定し、どちらでも React のエラーが発生せず、フッターに閲覧時の年が表示されることを確認します。

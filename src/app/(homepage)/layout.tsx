@@ -1,5 +1,3 @@
-'use client'
-
 import { Footer } from '@/components/footer'
 import { Header } from '@/components/header'
 
@@ -18,7 +16,7 @@ export default function SharedUILayout({
         <main className="relative flex w-full flex-1 flex-col items-center pt-24 sm:pt-28">
           {children}
         </main>
-        <Footer />
+        <Footer initialYear={new Date().getFullYear()} />
       </div>
     </div>
   )
