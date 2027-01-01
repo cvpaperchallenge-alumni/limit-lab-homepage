@@ -5,7 +5,8 @@ locals {
 }
 
 module "cdn_s3_cloudfront" {
-  source = "../modules/s3_cloudfront"
+  allow_embedding = true
+  source          = "../modules/s3_cloudfront"
 
   bucket_name                = local.cdn_bucket_name
   origin_access_control_name = local.cdn_origin_access_control_name
