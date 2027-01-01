@@ -19,9 +19,18 @@ resource "aws_iam_role" "terraform_actions" {
   })
 }
 
-resource "aws_iam_role_policy_attachment" "terraform_actions_admin" {
-  role       = aws_iam_role.terraform_actions.name
-  policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+data "aws_caller_identity" "current" {}
+
+resource "aws_iam_role_policy" "terraform_actions" {
+  name = "maintain-limitlab-website"
+  role = aws_iam_role.terraform_actions.name
+  policy = templatefile("${path.module}/../terraform_permissions.tftpl", {
+    account       = data.aws_caller_identity.current.account_id
+    environment   = "dev"
+    hosted_zone   = aws_route53_zone.subdomain.zone_id
+    origins       = [local.bucket_name, local.cdn_bucket_name]
+    distributions = [module.s3_cloudfront, module.cdn_s3_cloudfront]
+  })
 }
 
 output "terraform_deploy_role_arn" {

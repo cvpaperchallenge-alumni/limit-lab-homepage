@@ -1,0 +1,83 @@
+${jsonencode({
+  Version = "2012-10-17"
+  Statement = [
+    {
+      Effect   = "Allow"
+      Action   = ["s3:ListBucket", "s3:GetBucketLocation"]
+      Resource = ["arn:aws:s3:::${environment}-limitlab-webpage-state"]
+    },
+    {
+      Effect   = "Allow"
+      Action   = ["s3:GetObject", "s3:PutObject"]
+      Resource = ["arn:aws:s3:::${environment}-limitlab-webpage-state/${environment}/terraform.tfstate"]
+    },
+    {
+      Effect   = "Allow"
+      Action   = ["dynamodb:DescribeTable", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem"]
+      Resource = ["arn:aws:dynamodb:ap-northeast-1:${account}:table/${environment}-limitlab-webpage-state-lock"]
+    },
+    {
+      Effect   = "Allow"
+      Action   = ["iam:GetRole", "iam:GetRolePolicy", "iam:ListRolePolicies", "iam:ListAttachedRolePolicies", "iam:ListRoleTags"]
+      Resource = ["arn:aws:iam::${account}:role/terraform-deploy-role", "arn:aws:iam::${account}:role/github-actions-role"]
+    },
+    {
+      Effect   = "Allow"
+      Action   = ["iam:GetOpenIDConnectProvider", "iam:ListOpenIDConnectProviderTags"]
+      Resource = ["arn:aws:iam::${account}:oidc-provider/token.actions.githubusercontent.com"]
+    },
+    {
+      Effect   = "Allow"
+      Action   = ["acm:ListCertificates", "route53:ListHostedZones", "route53:ListHostedZonesByName"]
+      Resource = ["*"]
+    },
+    {
+      Effect   = "Allow"
+      Action   = ["acm:DescribeCertificate", "acm:ListTagsForCertificate", "acm:GetCertificate"]
+      Resource = ["arn:aws:acm:us-east-1:${account}:certificate/*"]
+    },
+    {
+      Effect   = "Allow"
+      Action   = ["route53:GetChange"]
+      Resource = ["arn:aws:route53:::change/*"]
+    },
+    {
+      Effect = "Allow"
+      Action = [
+        "route53:GetHostedZone", "route53:ListResourceRecordSets",
+        "route53:ListTagsForResource", "route53:ChangeResourceRecordSets"
+      ]
+      Resource = ["arn:aws:route53:::hostedzone/${hosted_zone}"]
+    },
+    {
+      Effect = "Allow"
+      Action = [
+        "s3:ListBucket", "s3:GetBucketLocation", "s3:GetBucketAcl", "s3:GetBucketCORS",
+        "s3:GetBucketLogging", "s3:GetBucketObjectLockConfiguration", "s3:GetBucketPolicy",
+        "s3:GetBucketPublicAccessBlock", "s3:GetBucketRequestPayment", "s3:GetBucketTagging",
+        "s3:GetBucketVersioning", "s3:GetBucketWebsite", "s3:GetAccelerateConfiguration",
+        "s3:GetEncryptionConfiguration", "s3:GetLifecycleConfiguration", "s3:GetReplicationConfiguration",
+        "s3:PutBucketCORS", "s3:PutBucketPolicy", "s3:PutBucketPublicAccessBlock", "s3:PutBucketVersioning"
+      ]
+      Resource = [for bucket in origins : "arn:aws:s3:::${bucket}"]
+    },
+    {
+      Effect   = "Allow"
+      Action   = ["cloudfront:GetOriginAccessControl", "cloudfront:GetOriginAccessControlConfig"]
+      Resource = [for site in distributions : "arn:aws:cloudfront::${account}:origin-access-control/${lookup(site, "cloudfront_origin_access_control_id", "*")}"]
+    },
+    {
+      Effect = "Allow"
+      Action = [
+        "cloudfront:GetDistribution", "cloudfront:GetDistributionConfig", "cloudfront:ListTagsForResource",
+        "cloudfront:UpdateDistribution", "cloudfront:GetResponseHeadersPolicy",
+        "cloudfront:GetResponseHeadersPolicyConfig", "cloudfront:UpdateResponseHeadersPolicy"
+      ]
+      Resource = concat(
+        [for site in distributions : site.cloudfront_arn],
+        [for site in distributions : "arn:aws:cloudfront::${account}:response-headers-policy/${site.cloudfront_response_headers_policy_id}"
+          if contains(keys(site), "cloudfront_response_headers_policy_id")]
+      )
+    }
+  ]
+})}
