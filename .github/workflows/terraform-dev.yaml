@@ -5,7 +5,7 @@ on:
     inputs:
       plan_only:
         description: Run plan without applying changes
-        default: false
+        default: true
         type: boolean
 
 concurrency:
