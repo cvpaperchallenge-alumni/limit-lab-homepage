@@ -63,6 +63,11 @@ ${jsonencode({
     },
     {
       Effect   = "Allow"
+      Action   = ["cloudfront:DescribeFunction", "cloudfront:GetFunction"]
+      Resource = ["arn:aws:cloudfront::${account}:function/${origins.site}-index"]
+    },
+    {
+      Effect   = "Allow"
       Action   = ["cloudfront:GetOriginAccessControl", "cloudfront:GetOriginAccessControlConfig"]
       Resource = [for site in distributions : "arn:aws:cloudfront::${account}:origin-access-control/${lookup(site, "cloudfront_origin_access_control_id", "*")}"]
     },

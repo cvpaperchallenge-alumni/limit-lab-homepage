@@ -63,6 +63,10 @@ class TerraformPermissions(unittest.TestCase):
                 })
                 arns = permissions["cloudfront:UpdateDistribution"]
                 prefix = "arn:aws:cloudfront::123456789012:"
+                function = {prefix + f"function/{env}-limitlab-webpage-cloudfront-origin-index"}
+                for action in ("cloudfront:DescribeFunction", "cloudfront:GetFunction"):
+                    self.assertEqual(permissions.get(action), function)
+                self.assertNotIn("cloudfront:PublishFunction", permissions)
                 sites = {prefix + "distribution/" + name for name in ("site", "cdn")}
                 headers = {prefix + "response-headers-policy/headers-" + name for name in ("site", "cdn")}
                 controls = permissions["cloudfront:GetOriginAccessControl"]

@@ -9,6 +9,35 @@
 - 外部サイトへ送る参照元情報を制限し、カメラ・マイク・位置情報の利用を禁止します。
 - Content Security Policy でページの基準 URL を同じ配信元に限定します。サイトをフレーム内に表示することは禁止します。CDN の公開資料は、研究会のページなどへ引き続き埋め込めます。Next.js と Google Analytics のスクリプトの読み込み元は制限していません。
 
+## 下層ページを直接開くとき
+
+CloudFront の[デフォルトルートオブジェクト](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DefaultRootObject.html)はサイトのルートにだけ適用されます。Next.js は下層ページもディレクトリごとに `index.html` として出力します。開発・本番のサイトでは、[CloudFront 関数](../terraform/modules/s3_cloudfront/directory-index.js)がリクエストを受けたときに次のようにパスを変換します。
+
+| ブラウザーのパス | S3 から取得するファイル |
+| --- | --- |
+| `/publications/` | `publications/index.html` |
+| `/events-reports/` | `events-reports/index.html` |
+| `/contact/` | `contact/index.html` |
+
+末尾のスラッシュを省略しても同じページが開きます。アドレス欄の URL とクエリは変わりません。資料用 CDN、画像や JavaScript、未知のパスには変換を行いません。ページを追加したら関数の対象にも追加し、リポジトリのルートで以下を実行してください。
+
+```bash
+npm run build
+node --test tests/directory-index.test.mjs
+```
+
+このテストはビルド済みの各ページについて、変換後のパスが対応する HTML と一致するかを確認します。関数はサイトの静的ファイルを含むリクエストごとに実行されます。適用前に[料金](https://aws.amazon.com/cloudfront/pricing/)と利用量を確認してください。
+
+開発環境に反映する許可を得た後、配信の更新完了を待ち、上表の URL を直接開いて再読み込みします。正しいページの見出しが表示されることを確認します。次の例では各 URL の応答が 200 になることを確認できます。
+
+```bash
+for page in publications events-reports contact; do
+  for suffix in / /index.html; do
+    curl -sS -o /dev/null -w '%{http_code} %{url_effective}\n' "https://dev.limitlab.xyz/$page$suffix"
+  done
+done
+```
+
 ## ファイルの保護と復元
 
 S3 のパブリックアクセスを禁止し、対象の CloudFront から署名付きリクエストで読み取ります。AWS サービス間の通信を除き、暗号化されていない S3 接続は拒否します。

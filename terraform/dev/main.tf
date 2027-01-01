@@ -45,7 +45,8 @@ resource "aws_acm_certificate_validation" "subdomain" {
 }
 
 module "s3_cloudfront" {
-  source = "../modules/s3_cloudfront"
+  source                  = "../modules/s3_cloudfront"
+  serve_directory_indexes = true
 
   bucket_name                = local.bucket_name
   origin_access_control_name = local.origin_access_control_name

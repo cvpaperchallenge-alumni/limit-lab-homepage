@@ -28,7 +28,7 @@ resource "aws_iam_role_policy" "terraform_actions" {
     account       = data.aws_caller_identity.current.account_id
     environment   = "prod"
     hosted_zone   = data.aws_route53_zone.host_domain.zone_id
-    origins       = [local.bucket_name, local.cdn_bucket_name]
+    origins       = { site = local.bucket_name, cdn = local.cdn_bucket_name }
     distributions = [module.s3_cloudfront, module.cdn_s3_cloudfront]
   })
 }
