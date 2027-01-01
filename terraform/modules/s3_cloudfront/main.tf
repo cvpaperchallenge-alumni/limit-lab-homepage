@@ -54,6 +54,15 @@ resource "aws_s3_bucket_policy" "cloudfront_origin" {
   })
 }
 
+resource "aws_cloudfront_function" "directory_index" {
+  count   = var.serve_directory_indexes ? 1 : 0
+  name    = "${var.bucket_name}-index"
+  runtime = "cloudfront-js-2.0"
+  comment = "Serve Next.js directory indexes on the website"
+  publish = true
+  code    = file("${path.module}/directory-index.js")
+}
+
 resource "aws_cloudfront_distribution" "s3_distribution" {
 
   enabled             = "true"
@@ -95,6 +104,14 @@ resource "aws_cloudfront_distribution" "s3_distribution" {
     target_origin_id           = aws_s3_bucket.cloudfront_origin.id
     viewer_protocol_policy     = "redirect-to-https"
 
+    dynamic "function_association" {
+      for_each = aws_cloudfront_function.directory_index
+      content {
+        event_type   = "viewer-request"
+        function_arn = function_association.value.arn
+      }
+    }
+
     forwarded_values {
       query_string = false
 
@@ -103,14 +120,6 @@ resource "aws_cloudfront_distribution" "s3_distribution" {
       }
     }
   }
-
-  # Redirect to the root path when the page is not found.
-  # custom_error_response {
-  #   error_code            = 403
-  #   response_page_path    = "/"
-  #   response_code         = 200
-  #   error_caching_min_ttl = 0
-  # }
 
   restrictions {
     geo_restriction {

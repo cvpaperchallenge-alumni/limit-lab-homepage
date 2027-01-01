@@ -45,3 +45,6 @@ jobs:
 
       - name: Check the code build
         run: npm run build
+
+      - name: Verify direct links against the exported site
+        run: node --test tests/directory-index.test.mjs

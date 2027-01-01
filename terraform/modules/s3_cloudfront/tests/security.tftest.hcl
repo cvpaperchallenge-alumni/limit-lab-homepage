@@ -98,3 +98,29 @@ run "allow_public_document_embedding" {
     error_message = "CDN の資料は外部サイトに埋め込める設定にしてください。"
   }
 }
+
+run "website_directory_indexes" {
+  command = plan
+  variables {
+    serve_directory_indexes = true
+  }
+  assert {
+    condition = (
+      length(aws_cloudfront_function.directory_index) == 1 &&
+      aws_cloudfront_function.directory_index[0].publish &&
+      one(aws_cloudfront_distribution.s3_distribution.default_cache_behavior[0].function_association).event_type == "viewer-request"
+    )
+    error_message = "サイトでは配信前にページのパスを変換してください。"
+  }
+}
+
+run "cdn_paths_are_unchanged" {
+  command = plan
+  assert {
+    condition = (
+      length(aws_cloudfront_function.directory_index) == 0 &&
+      length(aws_cloudfront_distribution.s3_distribution.default_cache_behavior[0].function_association) == 0
+    )
+    error_message = "資料用 CDN のパスは変更しないでください。"
+  }
+}
