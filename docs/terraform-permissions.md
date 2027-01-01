@@ -6,7 +6,7 @@ GitHub Actions の `terraform-deploy-role` は、開発と本番の各 AWS ア�
 | --- | --- |
 | Terraform の状態とロック | その環境の状態ファイルを読み書きし、専用の DynamoDB テーブルでロックを管理する |
 | IAM と GitHub の認証設定 | サイト用と Terraform 用のロール、そのポリシー、GitHub 用の OIDC プロバイダーを読む |
-| S3 | サイト用と CDN 用のバケットの設定を確認し、CORS、バケットポリシー、公開防止、バージョニングを変更する |
+| S3 | サイト用と CDN 用のバケットの設定を確認し、CORS、バケットポリシー、公開防止を変更する。版管理は読み取りのみ |
 | CloudFront | サイトと CDN の配信設定を更新する。モジュールが返す ID に従ってレスポンスヘッダーのポリシーも更新する |
 | Route 53 と ACM | 対象ゾーンの DNS レコードを変更する。ゾーンの一覧と米国東部（バージニア北部）の証明書情報を確認する |
 
@@ -49,6 +49,7 @@ for environment in dev prod; do
   terraform -chdir="terraform/$environment" init -backend=false
   terraform -chdir="terraform/$environment" validate
 done
+terraform -chdir=terraform/modules/s3_cloudfront init -backend=false
 python3 tests/test_terraform_permissions.py
 python3 tests/test_cloudtrail.py
 ```
