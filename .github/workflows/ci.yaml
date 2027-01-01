@@ -48,3 +48,6 @@ jobs:
 
       - name: Verify direct links against the exported site
         run: node --test tests/directory-index.test.mjs
+
+      - name: Check footer hydration across calendar years in Chrome
+        run: node --test tests/footer-year.test.mjs
