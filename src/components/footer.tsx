@@ -21,9 +21,14 @@ const pageLinks = [
   { label: 'Contact', href: '/contact' },
 ]
 
-export function Footer() {
+export function Footer({ initialYear }: { initialYear: number }) {
   const { resolvedTheme } = useTheme()
+  const [year, setYear] = useState(initialYear)
   const [isDarkMode, setIsDarkMode] = useState(false)
+
+  useEffect(() => {
+    setYear(new Date().getFullYear())
+  }, [])
 
   useEffect(() => {
     if (resolvedTheme) {
@@ -142,9 +147,7 @@ export function Footer() {
 
         {/* Bottom strip */}
         <div className="border-border/40 flex flex-col items-center justify-between gap-3 border-t pt-6 text-xs text-muted-foreground md:flex-row">
-          <div>
-            © {new Date().getFullYear()} LIMIT.Lab. All rights reserved.
-          </div>
+          <div>© {year} LIMIT.Lab. All rights reserved.</div>
           <div>Built by cvpaper.challenge Dev Team</div>
         </div>
       </div>
