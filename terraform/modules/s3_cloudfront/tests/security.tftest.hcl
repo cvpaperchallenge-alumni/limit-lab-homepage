@@ -66,10 +66,9 @@ run "check_storage_and_headers" {
       aws_s3_bucket_public_access_block.cloudfront_origin.block_public_acls &&
       aws_s3_bucket_public_access_block.cloudfront_origin.ignore_public_acls &&
       aws_s3_bucket_public_access_block.cloudfront_origin.block_public_policy &&
-      aws_s3_bucket_public_access_block.cloudfront_origin.restrict_public_buckets &&
-      aws_s3_bucket_versioning.cloudfront_origin.versioning_configuration[0].status == "Enabled"
+      aws_s3_bucket_public_access_block.cloudfront_origin.restrict_public_buckets
     )
-    error_message = "バケットの公開を防ぎ、以前のファイルを復元できるようにしてください。"
+    error_message = "バケットの公開防止をすべて有効にしてください。"
   }
 
   assert {

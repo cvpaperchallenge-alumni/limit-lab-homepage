@@ -18,6 +18,14 @@ def mocked_resources(environment):
 
 
 class TerraformPermissions(unittest.TestCase):
+    def test_content_bucket_resources(self):
+        graph = subprocess.check_output(
+            ["terraform", "-chdir=terraform/modules/s3_cloudfront", "graph"], text=True
+        )
+        self.assertIn("aws_s3_bucket.cloudfront_origin", graph)
+        self.assertIn("aws_s3_bucket_public_access_block.", graph)
+        self.assertNotIn("aws_s3_bucket_versioning.", graph)
+
     def test_roles(self):
         for env in ("dev", "prod"):
             with self.subTest(environment=env):
@@ -45,7 +53,8 @@ class TerraformPermissions(unittest.TestCase):
                     f"arn:aws:s3:::{env}-limitlab-webpage-state/{env}/terraform.tfstate"
                 })
                 self.assertNotIn("s3:DeleteObject", permissions)
-                self.assertEqual(permissions["s3:PutBucketVersioning"], {
+                self.assertNotIn("s3:PutBucketVersioning", permissions)
+                self.assertEqual(permissions["s3:PutBucketPublicAccessBlock"], {
                     f"arn:aws:s3:::{env}-limitlab-webpage-{part}cloudfront-origin"
                     for part in ("", "cdn-")
                 })
