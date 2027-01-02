@@ -1,5 +1,8 @@
 # LIMIT.Lab Homepage — Design Refresh Handoff
 
+> これは 2026 年 6 月のデザイン変更の記録です。以下の PR の状態や画面構成は当時のものです。
+> 現在のデザインと未解決の課題は[サイトの改善候補](./site_backlog.md)を参照してください。
+
 > **Status (2026-06-17, second pass):** Four PRs landed plus one in flight.
 > - **#105** (design refresh foundation) — **merged into develop**
 > - **#106** (Members card redesign with hover glow) — **merged into develop**
