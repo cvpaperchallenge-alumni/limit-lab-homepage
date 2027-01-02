@@ -150,6 +150,22 @@ resource "aws_route53_record" "eccv2026_limit_workshop_domain" {
   records = ["${var.github_username}.github.io."]
 }
 
+resource "aws_route53_record" "cvpr2027_vgi_workshop_domain" {
+  zone_id = data.aws_route53_zone.host_domain.zone_id
+  name    = "cvpr2027-vgi-workshop.${var.domain_name}"
+  type    = "CNAME"
+  ttl     = 300
+  records = ["${var.github_username}.github.io."]
+}
+
+resource "aws_route53_record" "cvpr2027_pearl_workshop_domain" {
+  zone_id = data.aws_route53_zone.host_domain.zone_id
+  name    = "cvpr2027-pearl-workshop.${var.domain_name}"
+  type    = "CNAME"
+  ttl     = 300
+  records = ["${var.github_username}.github.io."]
+}
+
 resource "aws_route53_record" "workshop_template_domain" {
   zone_id = data.aws_route53_zone.host_domain.zone_id
   name    = "workshop-template.${var.domain_name}"
