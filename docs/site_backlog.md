@@ -1,263 +1,55 @@
-# LIMIT.Lab Homepage — Current State and Backlog
+# LIMIT.Lab サイトの改善候補
 
-> **Snapshot: 2026-08-30.** `main` = `7b956a7` (PR #123, released and deployed to limitlab.xyz).
-> `develop` and `main` are in sync.
->
-> This document is the forward-looking handoff. `design_refresh_handoff.md` is the
-> historical record of the #105–#108 design refresh and is partly out of date —
-> see [Corrections](#corrections-to-design_refresh_handoffmd) at the end.
+ここでは、サイトを使う人が困る場面と、改善後の確認方法を整理します。優先度は着手順の提案です。各項目の実装は別の PR で扱います。
 
----
+## 優先して取り組みたいこと
 
-## 1. Open production issue (P0)
+### 読み上げで操作の目的が分かるようにする
 
-**Three of the four pages return HTTP 403 when requested directly.**
+[ヘッダー](../src/components/header.tsx)のテーマ切り替えには、読み上げ用の名前がありません。モバイルメニューを開くボタンも、読み込みが終わると名前がなくなります。
 
-```
-https://limitlab.xyz/                     200
-https://limitlab.xyz/publications/        403  AccessDenied (S3 XML)
-https://limitlab.xyz/events-reports/      403
-https://limitlab.xyz/contact/             403
-https://limitlab.xyz/publications/index.html   200   <- the file is there
-```
+- テーマ切り替えとメニューボタンに、サイトの表示言語に合わせた名前を付けます。装飾用のアイコンは読み上げの対象から外します。
+- 画面幅を変え、キーボードで操作しながら、テーマのオン・オフとメニューの開閉状態を読み上げで区別できるか確認します。
 
-Same on `dev.limitlab.xyz`.
+### 動きを減らす設定を尊重する
 
-**Cause.** `terraform/modules/s3_cloudfront/main.tf` sets `default_root_object = "index.html"`,
-which CloudFront applies **only to the distribution root**. A request for `/publications/`
-is sent to S3 as the key `publications/`, which does not exist; the bucket policy denies
-`ListBucket`, so S3 answers 403 rather than 404. There is no CloudFront Function,
-Lambda@Edge, or `custom_error_response` to rewrite subdirectory paths — the 403 error
-response block exists but is commented out (main.tf lines 94–99).
+[背景の格子](../src/app/globals.css)は[アニメーション設定](../tailwind.config.ts)に従って 1 秒周期で動き続けます。端末で動きを減らす設定を選んだ人にも同じ動きが表示されます。
 
-**Not caused by the 2026-08-30 release.** `next.config.ts` (`output: 'export'`,
-`trailingSlash: true`) and everything under `terraform/` are byte-identical between
-`f1aa13d` (previous `main`) and `7b956a7`.
+- `prefers-reduced-motion: reduce` のときは背景の移動や不要な登場アニメーションを止めます。通常時の速度を変えるかどうかは別途検討します。
+- 設定を切り替えて 4 ページを開き、動きを止めても見出しやカードが隠れず、操作できることを確かめます。
 
-**Why it went unnoticed.** Next.js client-side routing handles in-site navigation, so a
-visitor who lands on `/` and clicks through never issues a server request for
-`/publications/`. Only direct links, refreshes, bookmarks, and crawlers hit it.
+### 小さく表示する画像の転送量を減らす
 
-**This now matters more than it did.** PR #119 added `sitemap.xml`, which advertises all
-four URLs to search engines — three of which currently 403. Shared links to sub-pages also
-fail. Fixing this should come before any further SEO work.
+[モバイルメニュー](../src/components/ui/dropdown-menu.tsx)の選択マークは表示幅 32 ピクセルですが、元の PNG は黒が約 489 KB、白が約 268 KB です。これはファイルごとの容量です。実際の転送量はテーマやキャッシュで変わります。
 
-**Fix.** A CloudFront Function on `viewer-request` that appends `index.html` to URIs
-ending in `/` (and handles extensionless paths), attached via `function_association` in
-the `s3_cloudfront` module. This is terraform work, not site code.
+1. 高解像度の画面向けに、まず幅 64 ピクセルの候補を用意します。ヘッダーとフッターのロゴも表示寸法に合わせて比較します。
+2. 同じ画面幅でキャッシュを無効にし、初回表示とメニューを開いたときの転送量を分けて測ります。
+3. ライト・ダーク両方で輪郭と透過部分を確認します。削減量は変更前後の実測値で判断します。
 
----
+## 続いて検討する改善
 
-## 2. Backlog
+| 対象 | 現状と改善案 | 確認方法 |
+| --- | --- | --- |
+| モバイルメニュー | 現在はクリック時に `router.push` で移動します。各項目をリンクにして、リンク先のコピーや別タブでの表示に対応します。 | キーボードでの移動、メニューの開閉、現在のページの表示も確認します。 |
+| [Publications](../src/app/%28homepage%29/publications/page.tsx) と [Events & Reports](../src/app/%28homepage%29/events-reports/page.tsx) | 絞り込み結果が 0 件だと一覧が空白になります。該当なしの案内と条件を解除する操作を用意します。 | 0 件になる条件を選び、解除後に元の一覧が戻るか確認します。 |
+| 未使用の画像とスタイル | 正方形のロゴ、初期テンプレートの SVG、背景の重複した指定を調べます。 | コード内の参照、公開 URL の利用、ビルド結果を確認し、削除候補を決めます。 |
+| 一覧の検索 | 絞り込みとは別に、論文名や著者名、イベント名を検索できるようにする案です。 | 導入する場合は検索と絞り込みを併用し、件数と該当なしの案内が正しいか確認します。 |
 
-Each item below was verified against the codebase; the evidence is included so it does not
-need re-deriving. Ordered roughly by value over effort.
+## 運営側の判断が必要なこと
 
-### 2.1 Asset weight — about 1.1 MB recoverable
+- **トップの紹介文**　[研究方針の説明](../src/app/%28homepage%29/page.tsx)の後にイベントへのリンクがあります。説明を短くするか、イベントを先に見せるかを決めます。研究方針の表現は運営側が確認します。
+- **問い合わせ窓口**　[Contact](../src/app/%28homepage%29/contact/page.tsx) は Slack を案内しています。別の窓口を設ける場合は、公開する連絡先と対応担当者を先に決めます。
+- **論文の背景画像**　[PaperOceanDesign](../src/components/paper-ocean-design.tsx) と `paper-ocean.png` は現在のページでは使っていません。再利用する場所を決めるか、削除候補に含めます。
 
-`next.config.ts` sets `images: { unoptimized: true }`. **This is required by
-`output: 'export'` and cannot be removed** — there is no image optimization server behind
-the S3/CloudFront setup. The fix is therefore to regenerate the source assets at sensible
-sizes, not to change configuration.
+## 解消済みの問題と確認方法
 
-**First-load images on the Top page total 399 KB, all of it logos:**
+- **下層ページの HTTP 403**　[下層ページの修正（#137）](https://github.com/cvpaperchallenge-alumni/limit-lab-homepage/pull/137)で解消しました。開発・本番ともに CloudFront が対象のパスを各ページの `index.html` に変換します。確認するときは、メニューからの移動に加えて、`/publications/`、`/events-reports/`、`/contact/` を直接開き、再読み込み後もページごとの見出しが表示されるか確かめます。
+- **年が変わったときの React エラー #418**　[著作権年の修正（#139）](https://github.com/cvpaperchallenge-alumni/limit-lab-homepage/pull/139)で初回表示の年を静的 HTML とそろえ、初期化後に端末の年へ更新するようにしました。CI ではビルド年と翌年の両方で 4 ページを確認します。
 
-| File | Intrinsic | Bytes | Rendered at |
-| --- | --- | ---: | --- |
-| `limitlab-logo-black-wide.png` | 1495×484 | 174 KB | 48–64 px tall |
-| `alumni-logo-with-wide-black.png` | 1088×414 | 188 KB | 40 px tall |
-| `cvpaper-logo-black.png` | 484×484 | 47 KB | 40 px tall |
+## デザインと開発時の注意
 
-Dark mode loads the `-white` variants (365 KB total). Regenerating at 2–3× the rendered
-size should land around 30–50 KB.
+[2026 年 6 月のデザイン変更記録](./design_refresh_handoff.md)には当時の案も含まれます。現在は青をリンクや見出しなどのアクセントに使い、背景の色味を抑えています。フッターは広い画面で 3 列です。`.gradient-mesh` は削除済みです。
 
-**A 1080×1080 PNG is used as a 32 px icon.** `src/components/ui/dropdown-menu.tsx`
-lines 10–11 and 140–146 use `visual_atoms_1_black.png` (489 KB) / `_white.png` (268 KB) as
-the selected-item marker in the mobile menu — 757 KB downloaded the moment a phone user
-opens the hamburger. A 64×64 export would be ~10 KB.
-
-**565 KB is referenced from nowhere** (grep over `src/` returns zero hits):
-
-| File | Bytes | Note |
-| --- | ---: | --- |
-| `paper-ocean.png` | 354 KB | Only `paper-ocean-design.tsx` references it, and that component is imported by nothing (removed from the Top page in #108) |
-| `limitlab-logo-black.png` / `-white.png` | 207 KB | Square variants; header and footer use `-wide` |
-| `next.svg` `vercel.svg` `file.svg` `globe.svg` `window.svg` | 3 KB | `create-next-app` leftovers |
-
-`output: 'export'` copies all of `public/` into `out/` regardless of references, so these
-are deployed. **Decision needed:** whether `paper-ocean-design.tsx` should be deleted or
-given a home — flagged as unresolved since #108.
-
-### 2.2 Background animation and reduced motion
-
-The compiled CSS contains:
-
-```css
-.simple-grid { animation: simple-grid 1s linear infinite; background-size: 20px 20px }
-@keyframes simple-grid { 0% { background-position: 0 0 } to { background-position: 20px 20px } }
-```
-
-The grid cell is 20 px and it travels 20 px per second, diagonally, forever, on the
-full-viewport element in `src/app/(homepage)/layout.tsx`. Every page repaints continuously
-for the whole visit. **`prefers-reduced-motion` appears nowhere in the repository**, so
-there is no way to stop it.
-
-**Decision needed:** stop it entirely / slow it to ~60 s (recommended — keeps the brand
-motion, removes the cost) / keep as-is. Either way add:
-
-```css
-@media (prefers-reduced-motion: reduce) {
-  .simple-grid, .fade-in-up { animation: none; }
-}
-```
-
-**Related dead code.** `layout.tsx` applies `bg-animated simple-grid` together, but
-`.bg-animated` (globals.css line 29) is defined *before* `.simple-grid` (line 34) at equal
-specificity, so `.simple-grid` wins both `animation` and `background-size`. The
-`.bg-animated` rule and its `@keyframes` never apply. Remove them in the same change.
-
-### 2.3 Accessibility
-
-**Theme toggle has no accessible name.** `src/components/header.tsx` line 101: the
-`Switch` has `id="theme-mode"` but no `<label>` and no `aria-label`. The flanking sun/moon
-icons are decorative and convey nothing to assistive technology. Screen readers announce
-only "switch". Fix: `aria-label`, plus `aria-hidden="true"` on the icons.
-
-**Mobile navigation is not links.** `header.tsx` lines 132–142 use
-`DropdownMenuRadioItem` with `onClick={() => router.push(...)}`. No `<a href>` exists, so
-⌘-click and middle-click do nothing, "copy link address" is unavailable, and crawlers
-cannot follow the mobile menu. The desktop nav (line 76) correctly uses `<Link>`. Fix:
-wrap the item content in `<Link>` and drop `router.push`.
-
-### 2.4 List pages: no search, and no empty state
-
-Publications (11 entries) and Events & Reports (10) offer three dropdowns and no free-text
-search — no way to find a paper by author or keyword. Publications grew 8 → 11 this year.
-
-Separately, when a filter combination matches nothing, `filteredPublications.map(...)`
-renders an empty array and **the page shows nothing at all** — no "no results" message.
-That reads as broken and is worth fixing on its own, independent of search.
-
-Proposed: add an `Input` (already in `src/components/ui/`), match on title + authors,
-show a result count, and add an empty state with a clear-filters action.
-
-### 2.5 Hero copy length
-
-`src/app/(homepage)/page.tsx` lines 68–82 is a single 106-word paragraph, and the
-"Upcoming Events" buttons sit *below* it — the primary call to action is buried under the
-longest block of text on the page.
-
-**Decision needed:** trim the hero to its first two sentences and move the rest into an
-About section (recommended) / put it behind a "Read more" disclosure / leave the text and
-move the buttons above it. Any rewording should be reviewed by a human — the wording is
-the lab's positioning statement.
-
-### 2.6 Contact page
-
-`contact/page.tsx` is a heading plus one Slack card. Other channels (GitHub org, X,
-cvpaper.challenge) exist only in the footer.
-
-**Decision needed:** which channels are the official contact points. **No email address or
-contact form exists anywhere in the repository** — whether to create a shared address,
-route to an individual, or stay Slack-only is a call for the team, not something to infer.
-
----
-
-## 3. Colour direction (decided 2026-08-30)
-
-Recorded because it is a judgement call that the code alone does not explain.
-
-Blue was **not** introduced by the design refresh: `--orbit: var(--blue-8)`,
-`--particle-glow`, `--icon-accent`, and the `--blue-1`/`--blue-2` page gradient are all
-present on the pre-refresh `main`, byte-identical. The atom visual has always been blue.
-What the refresh changed was the *area* blue covered.
-
-Measured on the Top page, light mode, identical viewport, pixels bucketed by chroma:
-
-| | tinted % (chroma ≥ 10) | coloured % (≥ 30) | cool cast (B − R) |
-| --- | ---: | ---: | ---: |
-| pre-refresh `main` | 0.9 | 0.3 | +2.5 |
-| peak (before #121) | 31.3 | 4.2 | +10.1 |
-| after #121 + #122 | 3.8 | 1.2 | +3.3 |
-
-**The decision:** blue stays as an accent (atom, nav active state, links, card hover
-borders and glows, `.section-accent`), not as a surface tint. Rationale: blue-gradient
-glass surfaces are the default visual language of AI product landing pages, which sits
-awkwardly with a collective whose stated purpose is to counter resource-dominant
-institutions; and the restraint matches how peer research groups present themselves.
-
-**The logo is not blue.** The dark pixels of `limitlab-logo-black-wide.png` measure
-RGB(36, 25, 23) — R > G > B, a faintly warm near-black, median chroma 8/255.
-`visual_atoms_1_black.png` is pure greyscale. Any future claim that the palette "matches
-the logo" should be checked against this.
-
-Left over from #121/#122, safe to clean up: `.gradient-text` is still defined in
-`globals.css` but used by nothing, and `brand-purple-{1,9,11,12}` in `tailwind.config.ts`
-lost its last consumer when `.gradient-mesh` was removed. The `--purple-*` CSS variables
-are still live — `--badge-type` uses them for the Publications "Field" badge.
-
----
-
-## 4. Working notes (things that cost time to rediscover)
-
-**Never run `npm run build` while a dev server is running.** `next dev` and `next build`
-share `.next/`. Building over a live dev server overwrites its manifests and chunks and the
-running server starts returning Internal Server Error. Check first:
-
-```bash
-lsof -nP -iTCP:3000 -sTCP:LISTEN
-```
-
-**To build without disturbing a running dev server,** use a detached worktree with its own
-`.next`:
-
-```bash
-git worktree add --detach /tmp/build <ref>
-ln -s "$PWD/node_modules" /tmp/build/node_modules
-cd /tmp/build && npm run build
-```
-
-`next build` tolerates the symlinked `node_modules`; `next dev --turbopack` rejects it
-("Symlink node_modules is invalid"), so serve `out/` with `python3 -m http.server` if you
-need a second running site.
-
-**`next dev` caches metadata per route and will show stale tags.** After changing shared
-metadata code, `/publications/` updated while `/events-reports/` and `/contact/` kept
-serving the previous `og:*` tags, and touching the files did not invalidate it. Verify
-metadata against a production build, never against dev.
-
-**Next.js merges metadata per top-level key, not deeply.** A page that sets `openGraph`
-*replaces* the root layout's object — it does not extend it. Losing `og:image` and having
-`twitter:card` silently fall back to `summary` is the usual symptom. Use
-`pageMetadata()` in `src/lib/site.ts`, which restates `type`, `siteName`, `locale`,
-`images` and `card` for exactly this reason.
-
-**Forcing a colour scheme in headless Chrome** (there is no puppeteer in this repo):
-
-```bash
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-  --headless --disable-gpu --hide-scrollbars --virtual-time-budget=12000 \
-  --blink-settings=preferredColorScheme=0 \   # 0 = dark, 1 = light
-  --window-size=1280,1000 --screenshot=out.png http://localhost:3000/
-```
-
-Do not pass `--user-data-dir`; it made the run hang. Very tall `--window-size` values
-(7000+) also hang.
-
-**Deploys are manual.** `site-deploy-prod.yaml` and `site-deploy-dev.yaml` are
-`workflow_dispatch` only, and no workflow triggers on push to any branch. Merging to `main`
-publishes nothing until someone runs **site-deploy-prod**.
-
----
-
-## Corrections to `design_refresh_handoff.md`
-
-That document is accurate about the #105–#108 work but has drifted:
-
-| Claim | Reality |
-| --- | --- |
-| §2: palette is "blue-led ... (matches logo...)" | The logo contains no blue — see §3 above. The other stated reason, matching the ECCV 2026 LIMIT site, is correct. |
-| §4: footer is a "4-column grid: Brand / Pages / Workshops / Supported by" | 3 columns. The Workshops column was removed in `feat/cleanup-footer` (#110). |
-| §7 gotchas: "header + footer wait on `resolvedTheme`" | Was true of the header only; the footer used `theme` and rendered black logos in dark mode until #117 fixed it. Now accurate. |
-| §3, §4, §11: `.gradient-mesh` | Removed entirely in #122. |
-| §10 item 7: PaperOcean placement "to decide" | Still undecided. See §2.1 above. |
+- 開発サーバーとビルドは同じ `.next` を使います。開発サーバーを動かしたままビルドするときは作業ツリーを分けます。
+- 下層ページの共有用の画像やタイトルを変更するときは、[共通の pageMetadata 関数](../src/lib/site.ts)と出力された HTML の両方を確認します。
+- サイトの配備は GitHub Actions から手動で実行します。[開発用](../.github/workflows/site-deploy-dev.yaml)は `develop`、[本番用](../.github/workflows/site-deploy-prod.yaml)は `main` を選びます。
